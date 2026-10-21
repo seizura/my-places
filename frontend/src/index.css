@@ -1,0 +1,38 @@
+:root {
+  --color-bg: #1e1e1e;
+  --color-button-bg: #1A1A1A;
+  --color-text: #ffffff;
+  --color-stroke: #8E8E93;
+  --color-accent: #EE82EE;
+  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --page-padding: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+svg path {
+  fill: currentColor;
+}
