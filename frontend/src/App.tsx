@@ -19,18 +19,24 @@ export default function App() {
   const selectedPin = pins.find((pin) => pin.id === selectedId) ?? null
 
   const { minLimit, maxLimit } = useMemo(() => {
-    if (pins.length === 0) {
-      const currentYear = new Date().getFullYear()
+    const currentYear = new Date().getFullYear()
 
+    if (pins.length === 0) {
       return { minLimit: currentYear, maxLimit: currentYear }
     }
 
     const years = pins.map((pin) => pin.date.getFullYear())
+    const minPinYear = Math.min(...years)
+    const maxPinYear = Math.max(...years)
 
-    return {
-      minLimit: Math.min(...years),
-      maxLimit: Math.max(...years),
+    if (pins.length === 1) {
+      return {
+        minLimit: minPinYear,
+        maxLimit: Math.max(maxPinYear, currentYear),
+      }
     }
+
+    return { minLimit: minPinYear, maxLimit: maxPinYear }
   }, [pins])
 
   const maxYear = Math.min(chosenMaxYear ?? maxLimit, maxLimit)
