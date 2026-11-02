@@ -1,9 +1,10 @@
 import CalendarIcon from '../../assets/icons/calendarIcon.svg?react'
-import { MAX_YEAR, MIN_YEAR } from '../../constants'
 
 type YearsFilterProps = {
     minYear: number
     maxYear: number
+    minLimit: number
+    maxLimit: number
     onMinYearChange: (year: number) => void
     onMaxYearChange: (year: number) => void
 }
@@ -11,10 +12,16 @@ type YearsFilterProps = {
 export default function YearsFilter({
     minYear,
     maxYear,
+    minLimit,
+    maxLimit,
     onMinYearChange,
     onMaxYearChange,
 }: YearsFilterProps) {
-    const span = MAX_YEAR - MIN_YEAR
+    const span = maxLimit - minLimit
+    const isDisabled = span === 0
+
+    const left = isDisabled ? 0 : ((minYear - minLimit) / span) * 100
+    const right = isDisabled ? 0 : ((maxLimit - maxYear) / span) * 100
 
     return (
         <div className="toolbar">
@@ -28,19 +35,17 @@ export default function YearsFilter({
                     <div className="years__track">
                         <div
                             className="years__fill"
-                            style={{
-                                left: `${((minYear - MIN_YEAR) / span) * 100}%`,
-                                right: `${((MAX_YEAR - maxYear) / span) * 100}%`,
-                            }}
+                            style={{ left: `${left}%`, right: `${right}%` }}
                         />
                     </div>
 
                     <input
                         className="years__input"
                         type="range"
-                        min={MIN_YEAR}
-                        max={MAX_YEAR}
+                        min={minLimit}
+                        max={maxLimit}
                         value={minYear}
+                        disabled={isDisabled}
                         onChange={(event) =>
                             onMinYearChange(Math.min(Number(event.target.value), maxYear))
                         }
@@ -50,9 +55,10 @@ export default function YearsFilter({
                     <input
                         className="years__input"
                         type="range"
-                        min={MIN_YEAR}
-                        max={MAX_YEAR}
+                        min={minLimit}
+                        max={maxLimit}
                         value={maxYear}
+                        disabled={isDisabled}
                         onChange={(event) =>
                             onMaxYearChange(Math.max(Number(event.target.value), minYear))
                         }

@@ -4,7 +4,6 @@ import Header from './components/Header/Header'
 import MapView from './components/MapView/MapView'
 import Sidebar from './components/Sidebar/Sidebar'
 import YearsFilter from './components/YearsFilter/YearsFilter'
-import { MAX_YEAR, MIN_YEAR } from './constants'
 import type { Pin } from './types'
 import './App.css'
 
@@ -14,10 +13,28 @@ export default function App() {
   const [editingPin, setEditingPin] = useState<Pin | null>(null)
   const [isAddingPin, setIsAddingPin] = useState(false)
   const [search, setSearch] = useState('')
-  const [minYear, setMinYear] = useState(MIN_YEAR)
-  const [maxYear, setMaxYear] = useState(MAX_YEAR)
+  const [chosenMinYear, setChosenMinYear] = useState<number | null>(null)
+  const [chosenMaxYear, setChosenMaxYear] = useState<number | null>(null)
 
   const selectedPin = pins.find((pin) => pin.id === selectedId) ?? null
+
+  const { minLimit, maxLimit } = useMemo(() => {
+    if (pins.length === 0) {
+      const currentYear = new Date().getFullYear()
+
+      return { minLimit: currentYear, maxLimit: currentYear }
+    }
+
+    const years = pins.map((pin) => pin.date.getFullYear())
+
+    return {
+      minLimit: Math.min(...years),
+      maxLimit: Math.max(...years),
+    }
+  }, [pins])
+
+  const maxYear = Math.min(chosenMaxYear ?? maxLimit, maxLimit)
+  const minYear = Math.min(Math.max(chosenMinYear ?? minLimit, minLimit), maxYear)
 
   const filteredPins = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -32,6 +49,14 @@ export default function App() {
       )
     })
   }, [pins, search, minYear, maxYear])
+
+  const handleMinYearChange = (year: number) => {
+    setChosenMinYear(year <= minLimit ? null : year)
+  }
+
+  const handleMaxYearChange = (year: number) => {
+    setChosenMaxYear(year >= maxLimit ? null : year)
+  }
 
   const handleMapClick = (coordinates: [number, number]) => {
     if (!isAddingPin) {
@@ -88,8 +113,10 @@ export default function App() {
       <YearsFilter
         minYear={minYear}
         maxYear={maxYear}
-        onMinYearChange={setMinYear}
-        onMaxYearChange={setMaxYear}
+        minLimit={minLimit}
+        maxLimit={maxLimit}
+        onMinYearChange={handleMinYearChange}
+        onMaxYearChange={handleMaxYearChange}
       />
 
       <hr />
