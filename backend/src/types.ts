@@ -54,12 +54,16 @@ export const Health = T.Object({
 })
 export type Health = Static<typeof Health>
 
-export type Pin = {
-    id: number
-    title: string
-    date: string
-    description: string
-    tags: string[]
-    coordinates: [number, number]
-    photo?: string
-}
+
+export const Pin = T.Object({
+    id: T.Integer({ description: 'Уникальный идентификатор пользователя' }),
+    title: T.String({ description: 'Название заметки' }),
+    date: T.Date({ description: 'Дата заметки' }),
+    description: T.String({ description: 'Описание заметки' }),
+    tags: T.Array(T.String({ description: 'Тег заметки' })),
+    coordinates: T.Tuple([T.Number(), T.Number()], {
+        description: 'Координаты [широта, долгота]',
+    }),
+    photo: T.Optional(T.String({ description: 'Ссылка на фото' })),
+})
+export type Pin = Static<typeof Pin>

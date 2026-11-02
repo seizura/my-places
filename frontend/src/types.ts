@@ -1,0 +1,1 @@
+export type { Pin } from '../../backend/src/types.ts'
