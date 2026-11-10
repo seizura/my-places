@@ -7,15 +7,13 @@ import { STATUS_CODES } from 'node:http'
 import { Type as T } from '@sinclair/typebox'
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox'
 import { ValidationProblem, ProblemDetails, User, Health, Pin } from './types.js'
+import prismaPlugin from './plugins/prisma.js'
+
 
 /**
  * Временное in-memory хранилище. На следующей лабе оно уедет в Postgres + Prisma,
  * а пока этого достаточно, чтобы научиться писать маршруты и схемы.
  */
-const users: User[] = [
-    { id: 'u-1', email: 'alice@example.com' },
-    { id: 'u-2', email: 'bob@example.com' },
-]
 
 const pins: Pin[] = [
     {
@@ -102,6 +100,8 @@ export async function buildApp() {
         },
     })
 
+    await app.register(prismaPlugin)
+
     // Глобальные обработчики ошибок
 
     app.setErrorHandler<FastifyError | ValidationProblem>((err, req, reply) => {
@@ -132,30 +132,28 @@ export async function buildApp() {
 
     // Маршруты API
 
-    app.get(
-        '/api/users',
-        {
-            schema: {
-                operationId: 'listUsers',
-                tags: ['Users'],
-                summary: 'Возвращает список пользователей',
-                response: {
-                    200: {
-                        description: 'Список пользователей',
-                        content: { 'application/json': { schema: T.Array(User) } },
-                    },
-                    429: {
-                        description: 'Too Many Requests',
-                        content: { 'application/problem+json': { schema: ProblemDetails } },
-                    },
-                    500: {
-                        description: 'Internal Server Error',
-                        content: { 'application/problem+json': { schema: ProblemDetails } },
-                    },
+    app.get('/api/users', {
+        schema: {
+            operationId: 'listUsers',
+            tags: ['Users'],
+            summary: 'Возвращает список пользователей',
+            response: {
+                200: {
+                    description: 'Список пользователей',
+                    content: { 'application/json': { schema: T.Array(User) } },
+                },
+                429: {
+                    description: 'Too Many Requests',
+                    content: { 'application/problem+json': { schema: ProblemDetails } },
+                },
+                500: {
+                    description: 'Internal Server Error',
+                    content: { 'application/problem+json': { schema: ProblemDetails } },
                 },
             },
-        },
-        async () => users
+        }
+    },
+        async () => app.prisma.user.findMany({ select: { id: true, email: true } })
     )
 
     app.get(
@@ -164,14 +162,29 @@ export async function buildApp() {
             schema: {
                 operationId: 'health',
                 tags: ['System'],
-                summary: 'Проверка работоспособности процесса',
+                summary: 'Health/Readiness',
+                description: 'Проверяет, что процесс жив и база данных отвечает.',
                 response: {
                     200: { description: 'Ready', content: { 'application/json': { schema: Health } } },
-                    500: { description: 'Internal Server Error', content: { 'application/problem+json': { schema: ProblemDetails } } },
+                    503: { description: 'Temporarily unavailable', content: { 'application/problem+json': { schema: ProblemDetails } } },
                 },
             },
         },
-        async () => ({ ok: true })
+        async (_req, reply) => {
+            try {
+                await app.prisma.$queryRaw`SELECT 1`
+                return { ok: true } as Health
+            } catch {
+                // Возвращаем 503, чтобы балансировщик мог вывести инстанс из ротации.
+                reply.code(503).type('application/problem+json').send({
+                    type: 'https://example.com/problems/dependency-unavailable',
+                    title: 'Service Unavailable',
+                    status: 503,
+                    detail: 'Database ping failed',
+                    instance: '/api/health',
+                } satisfies ProblemDetails)
+            }
+        }
     )
 
     // hide скрывает сам маршрут из генерируемой спецификации.
