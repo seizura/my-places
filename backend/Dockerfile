@@ -31,7 +31,7 @@ COPY --from=build /app/backend ./backend
 # RUN npm install
 
 # Копируем схему Prisma (проверьте путь, на скриншоте папка называется db)
-COPY db ./prisma 
+COPY backend/db ./prisma
 
 # Устанавливаем переменную окружения для Prisma
 ENV DATABASE_URL="postgresql://..."
