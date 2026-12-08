@@ -3,19 +3,17 @@ FROM golang:1.25-alpine AS build
 
 WORKDIR /src
 
-# Копируем go.mod и go.sum из корня контекста (так как Context Directory = ".")
+# Копируем go.mod и go.sum из корня контекста (Context Directory = ".")
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Копируем всю папку backend (где лежит main.go и api)
+# Копируем папку backend (где лежит main.go и api)
 COPY backend ./backend
 
-# Собираем бинарник. 
-# ВАЖНО: Если main.go находится в backend/main.go, то путь ./backend
+# Собираем бинарник
 RUN CGO_ENABLED=0 go build -o /app/backend ./backend
 
 # ЭТАП 2: Финальный образ
-# Используем образ с Node.js, так как вам нужен npx и prisma
 FROM node:22-alpine
 
 WORKDIR /app
@@ -23,21 +21,17 @@ WORKDIR /app
 # Копируем собранный Go-бинарник из этапа сборки
 COPY --from=build /app/backend ./backend
 
-# Копируем файлы Prisma и зависимости Node.js
-# ПРЕДПОЛОЖЕНИЕ: Схема prisma лежит в папке db, а package.json в корне или в backend.
-# Если package.json нет, вам нужно будет добавить его в репозиторий или установить prisma глобально.
-# Для простоты, если у вас есть package.json в корне, раскомментируйте строки ниже:
-# COPY package*.json ./
-# RUN npm install
-
-# Копируем схему Prisma (проверьте путь, на скриншоте папка называется db)
+# Копируем схему Prisma (папка db внутри backend)
 COPY backend/db ./prisma
 
-# Устанавливаем переменную окружения для Prisma
+# Устанавливаем Prisma 7 глобально, чтобы не использовать npx и не подхватить Prisma 8
+RUN npm install -g prisma@7
+
+# Переменная окружения (реальное значение задаётся в Render)
 ENV DATABASE_URL="postgresql://..."
 
+# Порт, который слушает Go-приложение
 EXPOSE 1337
 
 # Запускаем миграции и сам сервер
-# Обратите внимание: бинарник называется backend, а не server.js
-CMD ["sh", "-c", "npx prisma migrate deploy --schema=./prisma/schema.prisma && ./backend"]
+CMD ["sh", "-c", "prisma migrate deploy --schema=./prisma/schema.prisma && ./backend"]
