@@ -14,7 +14,7 @@ export default defineConfig({
     watch: { usePolling: !!process.env.CHOKIDAR_USEPOLLING },
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: process.env.API_URL ?? 'http://localhost:1337',
         changeOrigin: true,
       },
     },

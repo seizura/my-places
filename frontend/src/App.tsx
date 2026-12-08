@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Map, Placemark, YMaps } from '@pbe/react-yandex-maps'
 import BinIcon from './assets/icons/deleteIcon.svg?react'
 import ImageIcon from './assets/icons/imageIcon.svg?react'
@@ -7,37 +7,21 @@ import PlusIcon from './assets/icons/plusIcon.svg?react'
 import SearchIcon from './assets/icons/searchIcon.svg?react'
 import CalendarIcon from './assets/icons/calendarIcon.svg?react'
 import './App.css'
-import type { Pin } from '../../backend/src/types.ts'
-
-const INITIAL_PINS: Pin[] = [
-  {
-    id: 1,
-    title: 'Сыктывкар',
-    date: '2019-06-15',
-    description: 'Место, с которого началась история.',
-    tags: ['дом', 'детство'],
-    coordinates: [61.6688, 50.8356],
-  },
-  {
-    id: 2,
-    title: 'Санкт-Петербург',
-    date: '2022-08-20',
-    description: 'Незабываемая поездка в Санкт-Петербург.',
-    tags: ['путешествие', 'город'],
-    coordinates: [59.9343, 30.3351],
-  },
-  {
-    id: 3,
-    title: 'Казань',
-    date: '2024-05-10',
-    description: 'Тёплые воспоминания о поездке.',
-    tags: ['путешествие'],
-    coordinates: [55.7887, 49.1221],
-  },
-]
+import type { Pin } from './types.ts'
+import {
+  ApiError,
+  createPin,
+  deletePin,
+  getPins,
+  getToken,
+  loginUser,
+  registerUser,
+  setToken,
+  updatePin,
+} from './api.ts'
 
 const MIN_YEAR = 2019
-const MAX_YEAR = 2026
+const MAX_YEAR = Math.max(2026, new Date().getFullYear())
 
 function EditPinModal({
   pin,
@@ -203,16 +187,30 @@ function EditPinModal({
   )
 }
 
-export default function App() {
-  const [pins, setPins] = useState<Pin[]>(INITIAL_PINS)
-  const [selectedId, setSelectedId] = useState<number | null>(
-    INITIAL_PINS[0]?.id ?? null,
-  )
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'Что-то пошло не так'
+}
+
+function MainPage({ onLogout }: { onLogout: () => void }) {
+  const [pins, setPins] = useState<Pin[]>([])
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [editingPin, setEditingPin] = useState<Pin | null>(null)
   const [isAddingPin, setIsAddingPin] = useState(false)
   const [search, setSearch] = useState('')
   const [minYear, setMinYear] = useState(MIN_YEAR)
   const [maxYear, setMaxYear] = useState(MAX_YEAR)
+
+  useEffect(() => {
+    getPins()
+      .then(setPins)
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) {
+          onLogout()
+        } else {
+          window.alert(errorText(error))
+        }
+      })
+  }, [onLogout])
 
   const selectedPin =
     pins.find((pin) => pin.id === selectedId) ?? null
@@ -239,7 +237,7 @@ export default function App() {
     const coords = event.get('coords') as [number, number]
 
     const newPin: Pin = {
-      id: Date.now(),
+      id: 0,
       title: '',
       date: new Date().toISOString().slice(0, 10),
       description: '',
@@ -251,24 +249,39 @@ export default function App() {
     setEditingPin(newPin)
   }
 
-  const handleSavePin = (updatedPin: Pin) => {
-    setPins((prev) => {
-      const exists = prev.some((pin) => pin.id === updatedPin.id)
-
-      if (exists) {
-        return prev.map((pin) =>
-          pin.id === updatedPin.id ? updatedPin : pin,
-        )
-      }
-
-      return [...prev, updatedPin]
-    })
-
-    setSelectedId(updatedPin.id)
-    setEditingPin(null)
+  const handleApiError = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) {
+      onLogout()
+      return
+    }
+    window.alert(errorText(error))
   }
 
-  const handleDeleteSelected = () => {
+  const handleSavePin = async (updatedPin: Pin) => {
+    try {
+      const saved =
+        updatedPin.id === 0
+          ? await createPin(updatedPin)
+          : await updatePin(updatedPin)
+
+      setPins((prev) => {
+        const exists = prev.some((pin) => pin.id === saved.id)
+
+        if (exists) {
+          return prev.map((pin) => (pin.id === saved.id ? saved : pin))
+        }
+
+        return [...prev, saved]
+      })
+
+      setSelectedId(saved.id)
+      setEditingPin(null)
+    } catch (error) {
+      handleApiError(error)
+    }
+  }
+
+  const handleDeleteSelected = async () => {
     if (!selectedPin) {
       return
     }
@@ -281,9 +294,14 @@ export default function App() {
       return
     }
 
-    setPins((prev) => prev.filter((pin) => pin.id !== selectedPin.id))
-    setSelectedId(null)
-    setEditingPin(null)
+    try {
+      await deletePin(selectedPin.id)
+      setPins((prev) => prev.filter((pin) => pin.id !== selectedPin.id))
+      setSelectedId(null)
+      setEditingPin(null)
+    } catch (error) {
+      handleApiError(error)
+    }
   }
 
   const handleEditSelected = () => {
@@ -343,6 +361,14 @@ export default function App() {
           >
             <PlusIcon className="actions__add-icon" aria-hidden="true" />
             {isAddingPin ? 'Выберите место' : 'Добавить пин'}
+          </button>
+
+          <button
+            className="actions__logout"
+            type="button"
+            onClick={onLogout}
+          >
+            Выйти
           </button>
         </div>
       </header>
@@ -511,4 +537,95 @@ export default function App() {
       )}
     </div>
   )
+}
+
+function AuthForm({ onAuth }: { onAuth: () => void }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const result =
+        mode === 'login'
+          ? await loginUser(login.trim(), password)
+          : await registerUser(login.trim(), password)
+
+      setToken(result.token)
+      onAuth()
+    } catch (err) {
+      setError(errorText(err))
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="auth">
+      <form className="auth__form" onSubmit={handleSubmit}>
+        <div className="brand">
+          <MapIcon className="brand__icon" />
+          <h1 className="auth__title">Мои воспоминания</h1>
+        </div>
+
+        <input
+          className="auth__input"
+          value={login}
+          onChange={(event) => setLogin(event.target.value)}
+          placeholder="Логин"
+          maxLength={20}
+          autoFocus
+          required
+        />
+
+        <input
+          className="auth__input"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder="Пароль"
+          required
+        />
+
+        {error && <div className="auth__error">{error}</div>}
+
+        <button className="auth__submit" type="submit" disabled={loading}>
+          {mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+        </button>
+
+        <button
+          className="auth__switch"
+          type="button"
+          onClick={() => {
+            setMode(mode === 'login' ? 'register' : 'login')
+            setError('')
+          }}
+        >
+          {mode === 'login'
+            ? 'Нет аккаунта? Зарегистрироваться'
+            : 'Уже есть аккаунт? Войти'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+export default function App() {
+  const [authorized, setAuthorized] = useState(() => getToken() !== null)
+
+  const handleLogout = useCallback(() => {
+    setToken(null)
+    setAuthorized(false)
+  }, [])
+
+  if (!authorized) {
+    return <AuthForm onAuth={() => setAuthorized(true)} />
+  }
+
+  return <MainPage onLogout={handleLogout} />
 }
