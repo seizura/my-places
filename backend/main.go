@@ -28,8 +28,8 @@ func main() {
         port = "10000" // значение по умолчанию для Render
     }
 
-	llog.Printf("Сервер запущен на http://0.0.0.0:%s", port)
-	
+	log.Printf("Сервер запущен на http://0.0.0.0:%s", port)
+
     err := http.ListenAndServe("0.0.0.0:"+port, nil)
     if err != nil {
         log.Fatal(err)
