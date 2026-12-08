@@ -9,7 +9,6 @@ import (
 	"my_places/backend/db"
 )
 
-const port = "1337"
 
 func main() {
 	dsn := os.Getenv("DATABASE_URL")
@@ -24,10 +23,15 @@ func main() {
 
 	api.Init()
 
-	log.Printf("Сервер запущен на: http://localhost:%s/\n", port)
+	port := os.Getenv("PORT")
+    if port == "" {
+        port = "10000" // значение по умолчанию для Render
+    }
 
-	err = http.ListenAndServe(":"+port, nil)
-	if err != nil {
-		log.Fatal(err)
-	}
+	llog.Printf("Сервер запущен на http://0.0.0.0:%s", port)
+	
+    err := http.ListenAndServe("0.0.0.0:"+port, nil)
+    if err != nil {
+        log.Fatal(err)
+    }
 }

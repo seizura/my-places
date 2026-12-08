@@ -9,7 +9,7 @@ FROM node:24-alpine AS dev
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-EXPOSE 5173
+EXPOSE 10000
 CMD ["npm","run","dev"]
 
 # Стейдж build, собираем статическую дистрибуцию
