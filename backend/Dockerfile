@@ -8,4 +8,4 @@ RUN CGO_ENABLED=0 go build -o /app ./backend
 FROM alpine:3.22
 COPY --from=build /app /app
 EXPOSE 1337
-CMD ["/app"]
+CMD ["sh","-lc","npx prisma migrate deploy --schema=prisma/schema.prisma && node dist/server.js"]
