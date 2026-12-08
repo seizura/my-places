@@ -32,3 +32,15 @@
     docker compose -f compose.base.yaml -f compose.dev.yaml up --build
 
 Открыть: http://localhost:5173. Изменения во фронте подхватываются на лету.
+
+## Деплой на Render
+
+Нужны два сервиса: база и один веб-сервис.
+
+1. Создать **PostgreSQL** (New → PostgreSQL) и скопировать его **Internal Database URL**.
+2. Создать **Web Service** (New → Web Service), язык **Docker**, подключить репозиторий.
+3. В настройках указать: Dockerfile Path — `./Dockerfile`, Docker Build Context Directory — `.` (корень репозитория).
+4. В Environment добавить переменную `DATABASE_URL` со значением Internal Database URL из пункта 1.
+5. Нажать Deploy. Сайт откроется по ссылке вида `https://имя.onrender.com`.
+
+Этот Dockerfile собирает фронт и сервер в один контейнер: Go отдаёт и сайт, и `/api`.

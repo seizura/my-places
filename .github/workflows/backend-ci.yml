@@ -5,37 +5,31 @@ on:
     branches: [ master ]
     paths:
       - 'backend/**'
+      - 'go.mod'
+      - 'go.sum'
       - '.github/workflows/backend-ci.yml'
   pull_request:
     branches: [ master ]
     paths:
       - 'backend/**'
+      - 'go.mod'
+      - 'go.sum'
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Node
-        uses: actions/setup-node@v5
+      - name: Setup Go
+        uses: actions/setup-go@v5
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
+          go-version-file: go.mod
 
-      - name: Install deps
-        run: npm ci
+      - name: Vet
+        run: go vet ./...
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Run tests
-        # тестов пока нет — заменяем на безопасный плейсхолдер,
-        # чтобы workflow оставался зелёным до появления первых тестов
-        run: echo "тестов пока нет — это самостоятельная часть итогового задания"
+      - name: Build
+        run: go build ./...
