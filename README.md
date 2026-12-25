@@ -6,12 +6,14 @@
 
 ## Скриншоты
 
-| Вход | Регистрация |
-|---|---|
+| "Экран входа" |
 | ![Экран входа](docs/screenshots/login.png) |
+| "Карта без меток" |
 | ![Карта без меток](docs/screenshots/map1.png) |
+| "Добавление метки" |
 | ![Добавление метки](docs/screenshots/addPin1.png) |
 | ![Добавление метки](docs/screenshots/addPin2.png) |
+| "Карта с меткой" |
 | ![Карта с меткой](docs/screenshots/map2.png) |
 
 ## Основные функции
