@@ -32,7 +32,6 @@ func Init(s Store) {
 
 	http.HandleFunc("POST /api/pins/{id}/photo", auth(uploadPhotoHandler))
 	http.HandleFunc("DELETE /api/pins/{id}/photo", auth(deletePhotoHandler))
-	// <img> не умеет слать Authorization, поэтому доступ по подписанной ссылке
 	http.HandleFunc("GET /uploads/{name}", servePhotoHandler)
 }
 

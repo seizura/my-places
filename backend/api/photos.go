@@ -21,14 +21,12 @@ import (
 
 const (
 	maxUploadSize = 10 << 20
-	// ссылка на фото живёт от 12 до 24 часов
-	linkWindow = 12 * time.Hour
+	linkWindow    = 12 * time.Hour
 )
 
 var (
 	uploadDir = "uploads"
-	// ключ подписи ссылок, новый при каждом запуске (как и сессии)
-	linkKey = randomKey()
+	linkKey   = randomKey()
 
 	photoName = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|gif|webp)$`)
 
@@ -59,13 +57,10 @@ func sign(name, expires string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// photoURL превращает значение из базы в то, что можно подставить в <img src>
 func photoURL(stored string) string {
-	// старые записи в base64 отдаём как есть
 	if stored == "" || strings.HasPrefix(stored, "data:") {
 		return stored
 	}
-	// срок округляем, чтобы ссылка не менялась при каждом запросе и работал кэш
 	expires := strconv.FormatInt(time.Now().Truncate(linkWindow).Add(2*linkWindow).Unix(), 10)
 	return "/uploads/" + stored + "?expires=" + expires + "&sig=" + sign(stored, expires)
 }
@@ -87,7 +82,6 @@ func servePhotoHandler(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filepath.Join(uploadDir, name))
 }
 
-// savePhoto проверяет тип по содержимому и пишет файл под случайным именем
 func savePhoto(file io.ReadSeeker) (string, error) {
 	head := make([]byte, 512)
 	n, err := io.ReadFull(file, head)
@@ -120,7 +114,7 @@ var errNotImage = errors.New("можно загрузить только JPEG, P
 
 func removePhoto(stored string) {
 	if !photoName.MatchString(stored) {
-		return // пусто или старая base64-запись: файла нет
+		return
 	}
 	err := os.Remove(filepath.Join(uploadDir, stored))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
