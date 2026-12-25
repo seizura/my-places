@@ -22,7 +22,7 @@ func SendJSON(w http.ResponseWriter, data any, code int) {
 }
 
 func readPin(w http.ResponseWriter, r *http.Request) (*db.Pins, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 
 	pin := &db.Pins{}
 	err := json.NewDecoder(r.Body).Decode(pin)
@@ -53,6 +53,9 @@ func getPinsHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		SendError(w, "Ошибка базы данных", http.StatusInternalServerError)
 		return
 	}
+	for _, pin := range pins {
+		pin.Photo = photoURL(pin.Photo)
+	}
 	SendJSON(w, pins, http.StatusOK)
 }
 
@@ -62,6 +65,7 @@ func addPinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		return
 	}
 	pin.UserID = userID
+	pin.Photo = "" // фото загружается отдельным запросом
 
 	id, err := db.AddMark(pin)
 	if err != nil {
@@ -86,6 +90,7 @@ func updatePinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 	}
 	pin.ID = id
 	pin.UserID = userID
+	pin.Photo = ""
 
 	err = db.UpdateMark(pin)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -106,7 +111,7 @@ func deletePinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		return
 	}
 
-	err = db.DeleteMark(id, userID)
+	photo, err := db.DeleteMark(id, userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		SendError(w, "Пин не найден", http.StatusNotFound)
 		return
@@ -115,5 +120,6 @@ func deletePinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		SendError(w, "Не удалось удалить пин", http.StatusInternalServerError)
 		return
 	}
+	removePhoto(photo)
 	w.WriteHeader(http.StatusNoContent)
 }

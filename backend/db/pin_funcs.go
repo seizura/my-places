@@ -61,11 +61,11 @@ func AddMark(marks *Pins) (int64, error) {
 		marks.Tags = []string{}
 	}
 
-	qwery := `insert into "my-places-schema".pins (user_id, title, date, description, tags, coordinates, photo)
-	values ($1, $2, coalesce(nullif($3, '')::timestamp, now()), $4, $5, $6, nullif($7, ''))
+	qwery := `insert into "my-places-schema".pins (user_id, title, date, description, tags, coordinates)
+	values ($1, $2, coalesce(nullif($3, '')::timestamp, now()), $4, $5, $6)
 	returning id`
 	err := db.QueryRow(qwery, marks.UserID, marks.Title, marks.Date, marks.Description,
-		pq.Array(marks.Tags), pq.Array(marks.Coordinates), marks.Photo).Scan(&id)
+		pq.Array(marks.Tags), pq.Array(marks.Coordinates)).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -79,10 +79,10 @@ func UpdateMark(marks *Pins) error {
 	}
 
 	qwery := `update "my-places-schema".pins
-	set title = $1, date = coalesce(nullif($2, '')::timestamp, now()), description = $3, tags = $4, coordinates = $5, photo = nullif($6, '')
-	where id = $7 and user_id = $8`
+	set title = $1, date = coalesce(nullif($2, '')::timestamp, now()), description = $3, tags = $4, coordinates = $5
+	where id = $6 and user_id = $7`
 	res, err := db.Exec(qwery, marks.Title, marks.Date, marks.Description,
-		pq.Array(marks.Tags), pq.Array(marks.Coordinates), marks.Photo, marks.ID, marks.UserID)
+		pq.Array(marks.Tags), pq.Array(marks.Coordinates), marks.ID, marks.UserID)
 	if err != nil {
 		return err
 	}
@@ -97,19 +97,21 @@ func UpdateMark(marks *Pins) error {
 	return nil
 }
 
-func DeleteMark(id int64, userID int64) error {
-	qwery := `delete from "my-places-schema".pins where id = $1 and user_id = $2`
-	res, err := db.Exec(qwery, id, userID)
-	if err != nil {
-		return err
-	}
+// SetPhoto записывает имя файла (пустая строка убирает фото) и возвращает прежнее значение
+func SetPhoto(id int64, userID int64, name string) (string, error) {
+	var old string
+	qwery := `update "my-places-schema".pins p set photo = nullif($1, '')
+	from (select id, photo from "my-places-schema".pins where id = $2 and user_id = $3 for update) o
+	where p.id = o.id
+	returning coalesce(o.photo, '')`
+	err := db.QueryRow(qwery, name, id, userID).Scan(&old)
+	return old, err
+}
 
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
+// DeleteMark удаляет пин и возвращает его фото, чтобы удалить файл
+func DeleteMark(id int64, userID int64) (string, error) {
+	var photo string
+	qwery := `delete from "my-places-schema".pins where id = $1 and user_id = $2 returning coalesce(photo, '')`
+	err := db.QueryRow(qwery, id, userID).Scan(&photo)
+	return photo, err
 }

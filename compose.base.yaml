@@ -19,6 +19,9 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      UPLOAD_DIR: /uploads
+    volumes:
+      - uploads:/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -32,3 +35,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

@@ -11,6 +11,7 @@ import type { Pin } from './types.ts'
 import {
   ApiError,
   createPin,
+  deletePhoto,
   deletePin,
   getPins,
   getToken,
@@ -18,6 +19,7 @@ import {
   registerUser,
   setToken,
   updatePin,
+  uploadPhoto,
 } from './api.ts'
 
 const MIN_YEAR = 2019
@@ -29,7 +31,7 @@ function EditPinModal({
   onClose,
 }: {
   pin: Pin
-  onSave: (pin: Pin) => void
+  onSave: (pin: Pin, photoFile: File | null) => void
   onClose: () => void
 }) {
   const [title, setTitle] = useState(pin.title)
@@ -37,6 +39,15 @@ function EditPinModal({
   const [description, setDescription] = useState(pin.description)
   const [tags, setTags] = useState(pin.tags.join(', '))
   const [photo, setPhoto] = useState(pin.photo ?? '')
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+
+  // освобождаем память от временной ссылки предпросмотра
+  useEffect(() => {
+    if (!photo.startsWith('blob:')) {
+      return
+    }
+    return () => URL.revokeObjectURL(photo)
+  }, [photo])
 
   const handlePhotoChange = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -47,19 +58,19 @@ function EditPinModal({
       return
     }
 
-    if (!file.type.startsWith('image/')) {
+    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+      window.alert('Можно загрузить только JPEG, PNG, GIF или WebP')
       return
     }
 
-    const reader = new FileReader()
-
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPhoto(reader.result)
-      }
+    // небольшой запас на служебные данные запроса
+    if (file.size > 10 * 1024 * 1024 - 10 * 1024) {
+      window.alert('Фотография должна быть меньше 10 МБ')
+      return
     }
 
-    reader.readAsDataURL(file)
+    setPhotoFile(file)
+    setPhoto(URL.createObjectURL(file))
   }
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -74,8 +85,8 @@ function EditPinModal({
         .split(',')
         .map((tag) => tag.trim())
         .filter(Boolean),
-      photo: photo || undefined,
-    })
+      photo: photo ? pin.photo : undefined,
+    }, photoFile)
   }
 
   return (
@@ -144,14 +155,17 @@ function EditPinModal({
 
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/gif,image/webp"
               onChange={handlePhotoChange}
             />
 
             {photo && (
               <button
                 type="button"
-                onClick={() => setPhoto('')}
+                onClick={() => {
+                  setPhoto('')
+                  setPhotoFile(null)
+                }}
                 style={{
                   marginTop: '8px',
                   cursor: 'pointer',
@@ -257,28 +271,41 @@ function MainPage({ onLogout }: { onLogout: () => void }) {
     window.alert(errorText(error))
   }
 
-  const handleSavePin = async (updatedPin: Pin) => {
+  const handleSavePin = async (updatedPin: Pin, photoFile: File | null) => {
+    const previousPhoto = pins.find((pin) => pin.id === updatedPin.id)?.photo
+
+    let saved: Pin
     try {
-      const saved =
+      saved =
         updatedPin.id === 0
           ? await createPin(updatedPin)
           : await updatePin(updatedPin)
+    } catch (error) {
+      handleApiError(error)
+      return
+    }
 
-      setPins((prev) => {
-        const exists = prev.some((pin) => pin.id === saved.id)
-
-        if (exists) {
-          return prev.map((pin) => (pin.id === saved.id ? saved : pin))
-        }
-
-        return [...prev, saved]
-      })
-
-      setSelectedId(saved.id)
-      setEditingPin(null)
+    // пин уже сохранён: если с фото что-то пойдёт не так, оставляем старое
+    let photo = previousPhoto
+    try {
+      if (photoFile) {
+        photo = (await uploadPhoto(saved.id, photoFile)).photo
+      } else if (previousPhoto && !updatedPin.photo) {
+        await deletePhoto(saved.id)
+        photo = undefined
+      }
     } catch (error) {
       handleApiError(error)
     }
+
+    const result = { ...saved, photo }
+    setPins((prev) =>
+      prev.some((pin) => pin.id === result.id)
+        ? prev.map((pin) => (pin.id === result.id ? result : pin))
+        : [...prev, result],
+    )
+    setSelectedId(result.id)
+    setEditingPin(null)
   }
 
   const handleDeleteSelected = async () => {

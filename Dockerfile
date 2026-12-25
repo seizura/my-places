@@ -16,5 +16,6 @@ FROM alpine:3.22
 WORKDIR /srv
 COPY --from=back /app /srv/app
 COPY --from=front /app/dist /srv/static
+ENV UPLOAD_DIR=/srv/uploads
 EXPOSE 10000
 CMD ["/srv/app"]

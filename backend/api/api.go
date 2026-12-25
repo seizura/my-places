@@ -28,6 +28,11 @@ func Init() {
 	http.HandleFunc("POST /api/pins", auth(addPinHandler))
 	http.HandleFunc("PUT /api/pins/{id}", auth(updatePinHandler))
 	http.HandleFunc("DELETE /api/pins/{id}", auth(deletePinHandler))
+
+	http.HandleFunc("POST /api/pins/{id}/photo", auth(uploadPhotoHandler))
+	http.HandleFunc("DELETE /api/pins/{id}/photo", auth(deletePhotoHandler))
+	// <img> не умеет слать Authorization, поэтому доступ по подписанной ссылке
+	http.HandleFunc("GET /uploads/{name}", servePhotoHandler)
 }
 
 func newToken() string {

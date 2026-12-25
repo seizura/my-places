@@ -27,7 +27,10 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   const headers: Record<string, string> = {}
   const token = getToken()
 
-  if (body !== undefined) {
+  // для FormData браузер сам выставит Content-Type с boundary
+  const isForm = body instanceof FormData
+
+  if (body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json'
   }
   if (token) {
@@ -37,7 +40,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   const response = await fetch(`/api${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
 
   if (!response.ok) {
@@ -81,4 +84,14 @@ export function updatePin(pin: Pin) {
 
 export function deletePin(id: number) {
   return request<void>(`/pins/${id}`, 'DELETE')
+}
+
+export function uploadPhoto(id: number, file: File) {
+  const form = new FormData()
+  form.append('photo', file)
+  return request<{ photo: string }>(`/pins/${id}/photo`, 'POST', form)
+}
+
+export function deletePhoto(id: number) {
+  return request<void>(`/pins/${id}/photo`, 'DELETE')
 }

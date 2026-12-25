@@ -47,6 +47,10 @@ func main() {
 		log.Fatal(err)
 	}
 
+	if err = api.InitPhotos(os.Getenv("UPLOAD_DIR")); err != nil {
+		log.Fatal(err)
+	}
+
 	api.Init()
 
 	_, err = os.Stat("static")
