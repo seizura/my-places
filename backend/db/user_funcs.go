@@ -5,10 +5,8 @@ import (
 	"encoding/hex"
 	"errors"
 
-	"github.com/lib/pq"
+	"gorm.io/gorm"
 )
-
-var ErrLoginTaken = errors.New("логин уже занят")
 
 type Users struct {
 	ID    int64  `json:"id"`
@@ -21,28 +19,28 @@ func hashPassword(password string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func AddUser(user *Users) (int64, error) {
-	var id int64
+func (s *Storage) AddUser(user *Users) (int64, error) {
+	row := userRow{Login: user.Login, Password: hashPassword(user.Paswd)}
 
-	qwery := `insert into "my-places-schema".users (login, password) values ($1, $2) returning id`
-	err := db.QueryRow(qwery, user.Login, hashPassword(user.Paswd)).Scan(&id)
+	err := s.db.Create(&row).Error
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return 0, ErrLoginTaken
+	}
 	if err != nil {
-		var pqErr *pq.Error
-		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
-			return 0, ErrLoginTaken
-		}
 		return 0, err
 	}
-	return id, nil
+	return row.ID, nil
 }
 
-func CheckUser(user *Users) (int64, error) {
-	var id int64
+func (s *Storage) CheckUser(user *Users) (int64, error) {
+	var row userRow
 
-	qwery := `select id from "my-places-schema".users where login = $1 and password = $2`
-	err := db.QueryRow(qwery, user.Login, hashPassword(user.Paswd)).Scan(&id)
+	err := s.db.Where("login = ? and password = ?", user.Login, hashPassword(user.Paswd)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0, ErrNotFound
+	}
 	if err != nil {
 		return 0, err
 	}
-	return id, nil
+	return row.ID, nil
 }

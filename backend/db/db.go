@@ -1,53 +1,53 @@
 package db
 
 import (
-	"database/sql"
+	"errors"
 
-	_ "github.com/lib/pq"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 )
 
-var db *sql.DB
-
-const (
-	schemaName = `create schema if not exists "my-places-schema";`
-
-	schemaUsers = `
-	create table if not exists "my-places-schema".users (
-		id serial primary key,
-		login character varying(20) not null unique,
-		password character varying(64) not null
-	);`
-
-	schemaPins = `
-	create table if not exists "my-places-schema".pins (
-		id serial primary key,
-		user_id integer not null references "my-places-schema".users(id) on delete cascade,
-		title character varying(100) not null,
-		date timestamp without time zone default now() not null,
-		description character varying(500),
-		tags character varying[],
-		coordinates double precision[] not null,
-		photo character varying
-	);`
+var (
+	ErrLoginTaken = errors.New("логин уже занят")
+	ErrNotFound   = errors.New("запись не найдена")
 )
 
-func Init(dsn string) error {
-	var err error
-	db, err = sql.Open("postgres", dsn)
+type Storage struct {
+	db *gorm.DB
+}
+
+func Init(dsn string) (*Storage, error) {
+	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	if err != nil {
+		return nil, err
+	}
+
+	err = migrate(conn)
+	if err != nil {
+		return nil, err
+	}
+	return &Storage{db: conn}, nil
+}
+
+func migrate(conn *gorm.DB) error {
+	err := conn.Exec(`create schema if not exists "my-places-schema"`).Error
 	if err != nil {
 		return err
 	}
 
-	err = db.Ping()
-	if err != nil {
-		return err
-	}
-
-	for _, q := range []string{schemaName, schemaUsers, schemaPins} {
-		_, err = db.Exec(q)
+	if conn.Migrator().HasConstraint(&userRow{}, "users_login_key") {
+		err = conn.Migrator().DropConstraint(&userRow{}, "users_login_key")
 		if err != nil {
 			return err
 		}
 	}
-	return nil
+
+	if conn.Migrator().HasConstraint(&pinRow{}, "pins_user_id_fkey") {
+		err = conn.Migrator().DropConstraint(&pinRow{}, "pins_user_id_fkey")
+		if err != nil {
+			return err
+		}
+	}
+
+	return conn.AutoMigrate(&userRow{}, &pinRow{})
 }

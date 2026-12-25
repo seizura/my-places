@@ -4,7 +4,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -155,7 +154,7 @@ func uploadPhotoHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		return
 	}
 
-	old, err := db.SetPhoto(id, userID, name)
+	old, err := store.SetPhoto(id, userID, name)
 	if err != nil {
 		removePhoto(name)
 		sendPhotoDBError(w, err)
@@ -172,7 +171,7 @@ func deletePhotoHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		return
 	}
 
-	old, err := db.SetPhoto(id, userID, "")
+	old, err := store.SetPhoto(id, userID, "")
 	if err != nil {
 		sendPhotoDBError(w, err)
 		return
@@ -182,7 +181,7 @@ func deletePhotoHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 }
 
 func sendPhotoDBError(w http.ResponseWriter, err error) {
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, db.ErrNotFound) {
 		SendError(w, "Пин не найден", http.StatusNotFound)
 		return
 	}

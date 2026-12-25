@@ -2,7 +2,6 @@ package api
 
 import (
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,7 +19,9 @@ var (
 
 type authHandler func(w http.ResponseWriter, r *http.Request, userID int64)
 
-func Init() {
+func Init(s Store) {
+	store = s
+
 	http.HandleFunc("POST /api/register", registerHandler)
 	http.HandleFunc("POST /api/login", loginHandler)
 
@@ -93,7 +94,7 @@ func registerHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := db.AddUser(user)
+	id, err := store.AddUser(user)
 	if errors.Is(err, db.ErrLoginTaken) {
 		SendError(w, err.Error(), http.StatusConflict)
 		return
@@ -112,8 +113,8 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := db.CheckUser(user)
-	if errors.Is(err, sql.ErrNoRows) {
+	id, err := store.CheckUser(user)
+	if errors.Is(err, db.ErrNotFound) {
 		SendError(w, "Неверный логин или пароль", http.StatusUnauthorized)
 		return
 	}

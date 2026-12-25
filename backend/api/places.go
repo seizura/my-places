@@ -1,7 +1,6 @@
 package api
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -48,7 +47,7 @@ func readPin(w http.ResponseWriter, r *http.Request) (*db.Pins, bool) {
 }
 
 func getPinsHandler(w http.ResponseWriter, r *http.Request, userID int64) {
-	pins, err := db.SelectPinsByUserId(userID)
+	pins, err := store.SelectPinsByUserId(userID)
 	if err != nil {
 		SendError(w, "Ошибка базы данных", http.StatusInternalServerError)
 		return
@@ -67,7 +66,7 @@ func addPinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 	pin.UserID = userID
 	pin.Photo = "" // фото загружается отдельным запросом
 
-	id, err := db.AddMark(pin)
+	id, err := store.AddMark(pin)
 	if err != nil {
 		SendError(w, "Не удалось сохранить пин", http.StatusInternalServerError)
 		return
@@ -92,8 +91,8 @@ func updatePinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 	pin.UserID = userID
 	pin.Photo = ""
 
-	err = db.UpdateMark(pin)
-	if errors.Is(err, sql.ErrNoRows) {
+	err = store.UpdateMark(pin)
+	if errors.Is(err, db.ErrNotFound) {
 		SendError(w, "Пин не найден", http.StatusNotFound)
 		return
 	}
@@ -111,8 +110,8 @@ func deletePinHandler(w http.ResponseWriter, r *http.Request, userID int64) {
 		return
 	}
 
-	photo, err := db.DeleteMark(id, userID)
-	if errors.Is(err, sql.ErrNoRows) {
+	photo, err := store.DeleteMark(id, userID)
+	if errors.Is(err, db.ErrNotFound) {
 		SendError(w, "Пин не найден", http.StatusNotFound)
 		return
 	}

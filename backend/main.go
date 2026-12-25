@@ -42,7 +42,7 @@ func main() {
 		port = "1337"
 	}
 
-	err := db.Init(dsn)
+	storage, err := db.Init(dsn)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	api.Init()
+	api.Init(storage)
 
 	_, err = os.Stat("static")
 	if err == nil {
